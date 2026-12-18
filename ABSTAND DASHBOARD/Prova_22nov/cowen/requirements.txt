@@ -1,0 +1,5 @@
+hsemotion-onnx
+mediapipe
+opencv-python-headless
+websockets
+numpy

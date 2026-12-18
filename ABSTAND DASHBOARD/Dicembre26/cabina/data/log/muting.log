@@ -1,0 +1,16 @@
+Cabina:      http://localhost:8000/
+Dashboard operatore (vecchia): http://localhost:8000/dashboard.html
+  video joy     : 30.2 s  -> fase 30 s
+  video anger   : 30.0 s  -> fase 30 s
+  video sadness : 25.8 s  -> fase 26 s
+  video disgust : 29.5 s  -> fase 30 s
+  video fear    : 29.6 s  -> fase 30 s
+Durata totale sessione: circa 2 min 54 s
+Dati:        /Users/violanaldi/UNI/3_anno Polimi_2026-2027/Sintesi/ABSTAND DASHBOARD/Dicembre26/cabina/data  (muting.db, dataset.csv, csv/)
+Supabase:    attivo
+Comandi nel Terminale: s = avvia | p = pausa | x = ferma | n = avanti | r = reset | q = esci
+[supabase] non raggiungibile (<urlopen error [Errno 8] nodename nor servname provided, or not known>). Controlla SUPABASE_URL: deve essere https://XXXX.supabase.co
+[seriale] aperta /dev/cu.usbmodem21301
+[volto] arrivano i punteggi del volto.
+[sessione] avviata: 0435 (20261218-155033-0435)
+[sessione] finished: profilo 1 (visivo 0/5, fisico 0/5)

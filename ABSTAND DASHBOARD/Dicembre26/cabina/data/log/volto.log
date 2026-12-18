@@ -1,0 +1,83 @@
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7a01a11500, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+Rilevatore di volti: MediaPipe
+Webcam aperta. Ctrl+C per fermare.
+Collegato al server emozioni.
+/Users/violanaldi/UNI/3_anno Polimi_2026-2027/Sintesi/ABSTAND DASHBOARD/Dicembre26/cabina/face_ws.py:169: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  ws.send(jpg.tobytes())
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.32  sadness 0.03  anger 0.01  disgust 0.00  fear 0.00
+volto joy 0.02  sadness 0.10  anger 0.03  disgust 0.02  fear 0.07
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.06  sadness 0.01  anger 0.04  disgust 0.00  fear 0.00
+volto joy 0.04  sadness 0.04  anger 0.03  disgust 0.00  fear 0.01
+volto joy 0.02  sadness 0.07  anger 0.03  disgust 0.00  fear 0.01
+volto joy 0.01  sadness 0.11  anger 0.09  disgust 0.00  fear 0.01
+volto joy 0.01  sadness 0.14  anger 0.09  disgust 0.00  fear 0.00
+volto joy 0.01  sadness 0.10  anger 0.07  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.10  anger 0.05  disgust 0.00  fear 0.02
+volto joy 0.00  sadness 0.02  anger 0.01  disgust 0.00  fear 0.01
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.02  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.01  sadness 0.01  anger 0.01  disgust 0.00  fear 0.00
+volto joy 0.04  sadness 0.01  anger 0.01  disgust 0.00  fear 0.01
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.01
+volto joy 0.00  sadness 0.01  anger 0.00  disgust 0.00  fear 0.01
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.01  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.01  sadness 0.12  anger 0.03  disgust 0.01  fear 0.09
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.05  sadness 0.06  anger 0.01  disgust 0.02  fear 0.03
+volto joy 0.03  sadness 0.04  anger 0.03  disgust 0.00  fear 0.02
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.02  sadness 0.07  anger 0.02  disgust 0.00  fear 0.01
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.01  sadness 0.01  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.31  sadness 0.02  anger 0.01  disgust 0.00  fear 0.00
+volto joy 0.10  sadness 0.01  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.17  sadness 0.03  anger 0.01  disgust 0.01  fear 0.00
+volto joy 0.02  sadness 0.26  anger 0.01  disgust 0.01  fear 0.02
+volto joy 0.10  sadness 0.17  anger 0.01  disgust 0.00  fear 0.01
+volto joy 0.11  sadness 0.09  anger 0.01  disgust 0.01  fear 0.01
+volto joy 0.01  sadness 0.14  anger 0.01  disgust 0.01  fear 0.03
+volto joy 0.00  sadness 0.19  anger 0.01  disgust 0.01  fear 0.04
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.02  sadness 0.09  anger 0.00  disgust 0.01  fear 0.07
+volto joy 0.00  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.01  sadness 0.16  anger 0.02  disgust 0.00  fear 0.01
+volto joy 0.00  sadness 0.04  anger 0.02  disgust 0.00  fear 0.00
+volto joy 0.01  sadness 0.21  anger 0.04  disgust 0.00  fear 0.01
+volto joy 0.00  sadness 0.10  anger 0.03  disgust 0.00  fear 0.00
+volto joy 0.01  sadness 0.13  anger 0.04  disgust 0.00  fear 0.00
+volto joy 0.01  sadness 0.08  anger 0.03  disgust 0.00  fear 0.00
+volto joy 0.01  sadness 0.08  anger 0.05  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.02  anger 0.01  disgust 0.00  fear 0.00
+volto joy 0.00  sadness 0.01  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.01  sadness 0.04  anger 0.01  disgust 0.00  fear 0.01
+volto joy 0.10  sadness 0.01  anger 0.01  disgust 0.00  fear 0.00
+volto joy 0.46  sadness 0.00  anger 0.00  disgust 0.00  fear 0.00
+volto joy 0.01  sadness 0.06  anger 0.02  disgust 0.00  fear 0.01
+volto joy 0.01  sadness 0.10  anger 0.02  disgust 0.01  fear 0.07
+volto joy 0.01  sadness 0.16  anger 0.03  disgust 0.03  fear 0.04

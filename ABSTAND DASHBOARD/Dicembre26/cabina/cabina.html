@@ -1,0 +1,1075 @@
+<!doctype html>
+<!--
+  ABSTAND — cabina a schermo unico (servita da muting.py: http://localhost:8000/)
+  Si avvia con AVVIA.command (o PROVA simulazione.command). Vedi LEGGIMI.md.
+  Tasti operatore: Spazio salta · P pausa · R reset · D debug · M cursore · in simulazione: F volto, H mani
+  Impostazioni nel blocco CONFIG dentro lo script.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Abstand — Cabina</title>
+<style>
+@font-face{font-family:'Abstand Mono';src:url('lib/MarundMono.otf') format('opentype')}
+@font-face{font-family:'Abstand Marund';font-weight:300;src:url('lib/MarundCorner-300.otf') format('opentype')}
+@font-face{font-family:'Abstand Marund';font-weight:500;src:url('lib/MarundCorner-500.otf') format('opentype')}
+@font-face{font-family:'Abstand Marund';font-weight:700;src:url('lib/MarundCorner-700.otf') format('opentype')}
+:root{
+  --bg:#171615; --ink:#fdfdfd; --line:rgba(253,253,253,.30);
+  --sans:'Abstand Marund','Marund','Abstand Sans','Neue Haas Grotesk Display Pro','Neue Haas Unica','Inter','Helvetica Neue',Helvetica,Arial,sans-serif;
+  --mono:'Marund Mono','Abstand Mono','IBM Plex Mono','SF Mono',Menlo,Consolas,monospace;
+  /* valori riscritti da JS sulla misura dello schermo */
+  --s:1px; --W:2000px; --H:1222px; --ux:1px; --uy:1px; --u:1px; --m:36px; --cw:275px; --t:36px; --rh:287px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;cursor:none;-webkit-font-smoothing:antialiased}
+body.cursor{cursor:default}
+button,input{font:inherit;color:inherit;background:none;border:0;outline:0}
+
+#app{position:fixed;inset:0;background:var(--bg);color:var(--ink);font-family:var(--sans);opacity:0;transition:opacity 1.4s ease}
+#app.awake{opacity:1}
+#grid{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mask{background:var(--bg)}
+
+/* logo: piccolo, in alto a destra, uguale in tutte le schermate (come nelle grafiche) */
+.logo{position:absolute;z-index:6;left:auto;right:calc(var(--W)*49/2464);top:calc(var(--H)*41/1506);height:calc(var(--s)*86);padding:calc(var(--s)*25) calc(var(--s)*14);transition:none}
+.vid .logo{mix-blend-mode:difference}
+.logo img{height:100%;width:auto;display:block}
+#app.dash .simhint{display:none}
+
+/* schermate */
+.screen{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .7s ease,visibility 0s linear .7s}
+.screen.on{opacity:1;visibility:visible;transition:opacity .7s ease,visibility 0s}
+
+/* gruppo centrale (istruzioni, pausa, fine): ogni elemento e' ancorato a una quota y delle grafiche (2464 x 1506) */
+.center{position:absolute;inset:0}
+.center > *{position:absolute;left:50%;top:calc(var(--H)*var(--y,753)/1506);transform:translate(-50%,-50%);text-align:center}
+.iconbox{padding:0;line-height:0}
+.iconbox:empty{display:none}
+.iconbox img{display:block;height:auto}
+.ttl{font-size:calc(var(--u)*68);font-weight:500;letter-spacing:-.015em;line-height:1.05}
+.ttl:empty{display:none}
+.txt{font-size:calc(var(--u)*50);font-weight:500;letter-spacing:-.01em;line-height:1.04}
+.txt:empty{display:none}
+.txt.loose{line-height:1.28}
+.center.alert .ttl{font-size:calc(var(--s)*100)}
+
+/* macchina da scrivere */
+.ttl,.txt{white-space:nowrap}
+.tw .ch{visibility:hidden}
+.tw .ch.v{visibility:visible}
+.caret{display:inline-block;width:0;position:relative}
+.caret::after{content:'';position:absolute;left:.05em;bottom:-.08em;width:.42em;height:.86em;background:var(--ink);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* riquadro camera: occupa esattamente 2 x 1 celle della griglia (colonne 4-5, riga 2) */
+.camframe{position:absolute !important;left:calc(var(--W)*935/2464) !important;top:calc(var(--H)*327/1506) !important;transform:none !important;width:calc(var(--W)*594.5/2464);height:calc(var(--H)*284/1506);display:none;background:#000}
+.camframe.show{display:block}
+.camframe video,.camframe img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.camframe svg,.camframe .fdot,.camframe .clabel{display:none}
+
+/* video: dentro la griglia (7 colonne x 4 righe) */
+#s-video{z-index:5}
+#vbox{position:absolute;left:calc(var(--m) + 1px);top:calc(var(--t) + 1px);width:calc(var(--cw)*7 - 1px);height:calc(var(--rh)*4 - 1px);overflow:hidden}
+#player{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#vdots{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#ph{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:calc(var(--u)*20);font-family:var(--mono);text-transform:uppercase;background:var(--bg)}
+#ph.show{display:flex}
+#ph b{font-weight:400;font-size:calc(var(--u)*60);letter-spacing:.2em}
+#ph i{font-style:normal;font-size:calc(var(--u)*16);opacity:.6;letter-spacing:.08em}
+#gap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;font-size:calc(var(--u)*68);font-weight:500;letter-spacing:-.015em;line-height:1.05;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .4s}
+#gap.show{opacity:1}
+
+/* dashboard finale (lib/finale.js) */
+#dBack,#dTop{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#plateSq{position:absolute}
+#sand{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* debug */
+.simhint{position:absolute;z-index:9;right:calc(var(--ux)*52);top:calc(var(--t));transform:translateY(-50%);font-family:var(--mono);font-size:calc(var(--u)*15);letter-spacing:.05em;padding:0 calc(var(--u)*12);text-transform:uppercase;display:none}
+.simhint.show{display:block}
+#idlehint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:19;font:15px/1.5 var(--mono);color:#8a8a86;text-align:center;letter-spacing:.06em;display:none;pointer-events:none}
+#idlehint.show{display:block}
+#dbg{position:fixed;right:12px;top:12px;z-index:20;font:12px/1.4 var(--mono);color:#9f9;background:rgba(0,0,0,.75);padding:8px 10px;white-space:pre;display:none;pointer-events:none}
+#dbg.show{display:block}
+#toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:21;font:13px/1.4 var(--mono);color:var(--ink);background:rgba(0,0,0,.8);padding:6px 12px;opacity:0;transition:opacity .4s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="grid"></canvas>
+
+  <div class="simhint mask" id="simhint">Simulation · F face · H hands · Space skip</div>
+  <div class="logo" id="logo">
+    <img id="logoImg" alt="ABSTAND">
+  </div>
+
+  <!-- istruzioni / pausa / fine -->
+  <section class="screen" id="s-msg">
+    <div class="center">
+      <div class="camframe" id="camframe">
+        <video id="cam" playsinline muted></video><img id="camImg" alt="">
+        <svg viewBox="0 0 360 270" preserveAspectRatio="none">
+          <path class="corner" d="M0 40 V0 H40 M320 0 H360 V40 M360 230 V270 H320 M40 270 H0 V230"/>
+          <path class="target" d="M180 120 V150 M165 135 H195"/>
+        </svg>
+        <div class="fdot" id="fdot"></div>
+        <div class="clabel" id="camL">FACE · SEARCHING</div>
+        <div class="clabel r" id="camR">—</div>
+      </div>
+      <div class="iconbox mask" id="icon"></div>
+      <div class="ttl tw" id="ttl"></div>
+      <div class="txt tw" id="txt"></div>
+    </div>
+  </section>
+
+  <!-- dashboard finale: resoconto velocizzato, profilo e QR -->
+  <section class="screen" id="s-dash">
+    <canvas id="dBack"></canvas>
+    <div id="plateSq"><canvas id="sand"></canvas></div>
+    <canvas id="dTop"></canvas>
+  </section>
+
+  <!-- video del test -->
+  <section class="screen" id="s-video">
+    <div id="vbox">
+      <video id="player" playsinline preload="auto"></video>
+      <div id="ph"><b id="phName">EUPHORIA</b><i id="phInfo">placeholder · video not found</i></div>
+    </div>
+    <canvas id="vdots"></canvas>
+    <div id="gap"></div>
+  </section>
+
+</div>
+<video id="camDet" playsinline muted style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none"></video>
+<div id="idlehint">SIMULATION<br><br>Click here, then press F twice (centered face)<br>and H (hands on the sensors).<br><br>D = control panel</div>
+<div id="dbg"></div>
+<div id="toast"></div>
+
+<script src="abstand-sand.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="lib/svg-assets.js"></script>
+<script src="lib/finale.js"></script>
+<script>
+'use strict'
+/* ================================================================
+   CONFIG
+   ================================================================ */
+const CONFIG = {
+  /* muting.py: se la pagina e' aperta da muting.py (http://localhost:8000/) si usa lo stesso indirizzo */
+  server: location.protocol.startsWith('http') ? '' : 'http://127.0.0.1:8000',
+  pollMs: 150,
+
+  /* volto: 'server' = posizione mandata da face_ws.py (consigliato) | 'browser' = webcam + MediaPipe nella pagina */
+  faceSource: 'server',
+  mediapipe: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',
+  faceModel: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+  centerTol: 0.14,        // scostamento massimo del centro del volto dal centro dell'inquadratura (frazione)
+  lostTolFactor: 1.8,     // durante il test la tolleranza e' piu larga prima di mettere in pausa
+  minFaceSize: 0.08,      // larghezza minima del volto (frazione) per considerarlo presente
+
+  /* video (usati solo senza muting.py; con muting.py li decide lui, dalla cartella clips/) */
+  videoDir: 'clips/',
+  videos: ['euphoria', 'rage', 'despair', 'revulsion', 'panic'],
+  videoExt: '.mp4',
+  gapSeconds: 5,
+  fallbackVideoSeconds: 10,
+
+  /* tempi (secondi) */
+  typeMs: 34,
+  holdHeadphones: 4,
+  holdAdvisory: 6,
+  holdComplete: 2.5,
+  replaySeconds: 20,
+  /* istruzioni e errori: c'e' sempre il tempo di leggere, anche per chi si sistema subito */
+  faceReadSeconds: 4,     // solo il testo, prima che compaia il riquadro della camera
+  faceFrameSeconds: 4,    // il riquadro resta almeno questi secondi
+  faceHold: 2.5,          // volto centrato di fila per questi secondi
+  handsReadSeconds: 5,    // secondi minimi sulla richiesta delle mani (dopo che il testo e' scritto)
+  handsHold: 2,           // mani ferme di fila per questi secondi
+  errorSeconds: 4,        // un errore durante i video resta almeno questi secondi
+  resumeHold: 2,          // e sparisce solo dopo questi secondi in posizione corretta
+  /* finale a passaggi (secondi) */
+  reveal: { data: 4, move: 1.2, hold: 3, final: 1 },   // data = secondi sulla dashboard piena; hold = secondi sui risultati prima del profilo
+  leaveSeconds: 8,        // il risultato sparisce solo quando la cam non vede nessuno da questi secondi
+  idleAfterNoFace: 60,   // secondi senza volto nelle schermate iniziali prima di tornare a riposo (nero); era 15
+
+  /* QR: la webapp del profilo (stesso formato del QR della dashboard vecchia) */
+  webappUrl: 'https://davidzhou-polimi.github.io/abstand/app/',
+  qrFinder: 'dots',       // 'dots' = mirini a puntini come nel mockup (letti da zxing e OpenCV) · 'blocks' = mirini pieni, il piu sicuro
+  qrDark: true,           // QR bianco su fondo scuro; se un telefono non lo legge metti false
+  qrSize: 538,            // lato del QR sul foglio 2464 x 1506: e' centrato nel blocco 2x2 della griglia (colonne 7-8, righe 4-5) come nel mockup: le linee restano visibili tra i puntini
+  emptyHold: 1.5,         // secondi di dashboard vuota prima che il resoconto parta
+}
+
+/* ritaglio dei video.  focus: [secondo, altezza da tenere al centro (0 = in alto, 1 = in basso)], per i video verticali
+   zoom: ingrandisce per nascondere bordi neri che sono dentro il file */
+CONFIG.videoFit = {
+  despair: { focus: [[0, .44], [3, .45], [6, .58], [9, .67], [15, .68], [18, .63], [20, .66], [23, .70], [25, .72], [31, .74]] },
+  panic: { zoom: 1.045 },
+}
+
+const TEXT = {
+  headphones: 'Please put on the headphones provided',
+  hands: 'Place your hands flat on\nthe sensors and remain still.',
+  face: 'Position yourself so that\nyour face remains centered\nwithin the on-screen frame.',
+  advisory: 'Before proceeding, please\nbe advised that the following\nmaterial contains images depicting\nsubjects or situations of high\nemotional impact.\n\nYou may discontinue the test\nat any time without penalty.',
+  pausedTitle: 'Test Paused',
+  handsTitle: 'Sensor contact lost',
+  pauseHands: 'Please place your hands back\non the designated sensors\nto resume the assessment.',
+  faceTitle: 'Facial alignment lost',
+  pauseFace: 'Please reposition your face within\nthe center of the on-screen frame\nto resume the assessment.',
+  pauseOperator: 'The assessment has been paused.\nPlease remain still.',
+  completeTitle: 'Data acquisition is complete.',
+  completeText: 'Generating an accelerated synthesis of\nyour biometric responses and\nemotional interference profile.',
+}
+
+const ICON = {
+  headphones: '<img alt=\"\" src=\"data:image/png;base64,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\" style=\"width:calc(var(--s)*118.0)\">',
+  warnFace: '<img alt=\"\" src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIEAAABwCAYAAAA5bhPsAAATb0lEQVR4Xu1dD7RlVVnff+59d5yZYAJEQED8k6zFBIQaWFECZWGUoijaHxVIbZmBqZlALAeEVblai7JVVEuDWtayhZm61IUJOlNmmKtW/BE0pAYaa2QEhZl5b949Z3/7a/32+/a435177j333nPvu+fN+a1118y7751z9tnft7/9/d9KHQZgZovXdM5dyczsnHNExOkHX+F3RPRZ/C0zm8Ngag4PgJjMrJn5OCL6lvceBPd9mADfAS7P84uEEQLzNKg54oomog8USYHIEJAQ8jf3M3MHEgQMVPMpOLwRt4Fut3sGER3AKu8nBXq2hcgIv9FIg3WAuBU45z41TAok0gC6gXfOPcbMx8hW0ugHdUSUAnme/5wwAPb7Vau+6Oe4LRDRnxwO0mBd7neyj+PdNnrv7zbGbAXBtdalVjSYRmvNSqllY8yPKqXuU0pprbWv44IYhlKTUkMYEIyILjfG/CAR+bIMAIDaYARjDJjo/cIQ6xbrThKINcBLS0sndDqdr2qtj2TmQNhRqQjdwFqLhXKx1vqT2GK01jTqfeYd61EShIW8YcOG91hrt4CQ/RgA38M3BN8R/l9AKGwJMC9v3Llz5wbRD0ZmpgYzRFQGmfksIsrE+dPPMRS8gymKTMfEd/DO9aokrhuuTpRB7b2/wxjzUhDWGNMr7cJ3RLRLa/3PSqkDzHymtfaFUB6jThB5N5Ekjy8tLZ2+efPmPetZSaw1EilwcZFJmMQHPsrMR6Uv7Jy7SlzK8Citkh6Jyfin61Ua1B7RocPMm51zD4izZ5VfQBgAxL2PmZ8WiSkOpSAtiOhD/ZxKwhTYQiA1zpLnNXGFeUISJXzHgChhcAcz888KA7QSkQ8GwucZRLQHJmWRNHDOfU6uD4GpeZqHwxbRNby4uHiic+5JEG+AOP94kThPGOnXJaRcGG7O8/yVzbYwR4jEI6JbikQ5zEAi2sfMW4tiAcmWskBE/9GPEeKWIlvOxibKOAeIDJBlGTT7aBL2jQoS0e8PW71JvOGnhQkKlUTn3LuG3a/BlJGsXOOc+0KBFAgRQZiDsAa2bds2dB+P+QfOub8ruqfoDE8sLi4+s4kyriESk/DVw0xC59wVZVdt1DGWl5efT0T7Q6pRscn4wbL3bVAxUpOQiB4sMAmDNUBE/8rM7cg0ZZDoGTcW6RkraYp0IMuysxuTcQ2QaPLvHmTXQ0/Isuwl0aQrO1QhKiKJRxLR/wxiMufcnVEaNCbjjBDF9dLS0knOuacG2fR5nv/NqAwQkTDa6wdkJUXfw2uabWGGSET1rQOkAJTBJ5n5OZMobmICtp1z/zhI8XTOYUs6ojEZZ4BEGXzRMJMwy7LrJl2dyfPOFQVxkMl47aTPazAEiTKIxNF/wsrM87xvfMA59zDiA3FvH3bvQUgkT1FcIZqMjzPzyZNIngbDmSAEbJj50gFu3bhHX1LVqkyKV04hosdB8TzPi6KMH6rquQ16kEiBTUT00BBt/fNpZLAKJJ7Ja4QBIYLSNPVgMkqUEYmpB69pUBESTf1aUdC6iPE753L5wGWMzzJCvUKE0ibhMEQm3L179yaJG0A3wBji8wE8G98frGVsTMaKEN24y8vLp/WmhPUiz/OY9FEZA0QkSuKrho3DOferdZIGB2Pq845Op3OCUuoPvPeZUsp4vzo3tNVquVar9UfTWn3IMl4pR9B/z8xvV0qd7L133vvAcJLFFtPZQn6CUmpd1ik0UOsnLzNiIvNplpAVPkzMI708JItOEyXiEBAZjRRo0KBBgwYNGjRo0KBBgwYNGjRo0KBBgwYNGtQStQkgVYE+Qaje90+DTzMJRs0D1j0TpIQftfNYEi1c1wyxbplAkjqQBHKw5dy+ffuO3bx5M2oMT9VaP1cpdZJSKnYc6Sqldhtjvp7n+UPtdvthrfXjcaUKQzQh4jqgty5w79696E/8eiJCf2NUJ5cCys+ccx9zzv0iOpikzDCt7KUGFSA9qIKZn8XMNxPRIynVkRUsSaqDsKrFnZS238DMxyfMMCzBpcGskSSCdpxz72FmFIMEJNQepcn1QWaJ9yGi3c6534zMViLDqMGswLzShKrb7Z5JRF/qIX5pwg/oeo66goPMwMx3LS8vn4pnxmfXGbVXDGO/YWZ+BRH9lbUW5eQOCt84/YwHAdRHpztrbct7/4T3/nXtdvuuuvc8rvW+hlUI7T/Lsl9j5k8IA5DWGt9XzuC4J+4NvcIYc3Sr1fqUc+6Nko5e276GlU/UrBBXn3PuMmvtbR7tSFe6mc+EsVEKF1vmEtGr2+32x+oqEWrJBFDMkNLNzC/x3v8DMy9ge54VAyQWQuigzszL1toLtNZfjmOb1WKoArVjgsRGP957/2VjzEmjHmpRJSCBWq0WKqIellNSnhCGnHr9Q1WYieisGGHxee//UBgAOsCavYd0THfGmOfJKSmQAms2nnFQK0mQWAIvVUp9Draf1npeFDK4p7Ux5jyt9RfrpB/UhmNlG4AeAPPsxnE4fpqAUgqp4L3/PfEdwKKsxSKrDRNAxEqd4cuMMeeIHjBUCsgRN8ENPCoTJEfkDFX0IJEwJtELfkxqEWsxv7UYpCAQ0Xv/5vTnYc4d+z1Aix9KzFTzxyFYcjlKzctcizHCTV16jPOAWoirxCSEJXC/tfYIIhp4whl8Rfh477+ilPoWM7/YWnusnI848L0hNay1OEbnUaXUvUqpE4wxL4IwGSRQcJ0xBsz2pDHmNK317jqajHOJpF3N5f26lvXx+ZMcZYM2doHgzHyixBViS9q+sYIkRnDnU089dbRcizOTsNeHKOSgk1bjETt5nl8s1w7dshqUQAzSENFt0rTqkAMpes46BjFwDE7wHjNzOM4uz/MLShAyHJOXZdk5uCY5Cg9NLb8x7Hr0MZLO6n8uTDD33WDmfoBCSNq+fTvGelqJTiHxRLM9ctBpG0EfMFKWZXvg3CmKK4g4h4aPNjTfFebDtW2tNZpUwRH0PAiWAbwLyYMtAQdsQOeKbW5GVkxnhToohphUPu+8845GoohMzKBxg4iY8DMQ7gXx5OOstZfAjCtS8sJhyN4jONRqtVqv0Fq7eD0zv1BrvVXuPej5Ud94plLqyFl0TpkUcy8JEhyplAIjDHzneM6xtfaodrv9GefcjdbaR733Fyql3ilnHw5lIq31Tc65jrX2S0R0MhHdZK1Fa/2VPaYY8XfHggmUUt8V6TW3kmDQy8wFonbd7XbPWFhYuLcEEQKihp++xDDtPkW0LlKIRVJqXuR6WAhfm3cLoTaSYGFhISh3ZRHSjIlg22MFhi1FHE6lqLgSmT54znK4R9kYRTQVlarH/NaGCbIs6y4sIGJcHmWJ1g+SQDKWeSf+CfgManHCeh0UwyjeDyBtTJwxc7u/RingvT+glFoqz7Jrh4mZYFat3Z1ze5VST0wha6xqBAY1xsCc3Cc3nwrTVhWgmpgJYAJNuXFjiMZt2rQJk7prmpNaEQLBUegCy6AqQvUouEGvET9IKR1nEMZmguSwqC0wn6Z19IvY2cgchq3+NVHwygRz1hJYGPfL4sDYK5MEYmnALX0RMyPJNexAk7zsJBeH0C4RXWaM+W2l1MUyoLGUqSEIk9hqtXDyGDh/knFPG9FjuKNqqRWlCjN3jDHvI6IPMPMWkTxjS4SxJjN28EZQRmv93pUIr/8dZt4kJvrYAypAXEk7vPf7xetX2eqqConb+dvW2u1VM4GYuDh15Y3GmBcgxd57f92kuQtjMYHYzMjzu8EY8/0IqxljUO171aQD6gfJLMZYv6mUukvE6zxuCaGE3Xv/ea31Y7fffju2gkrGmSy847TW18GPgZWnlHobM8M9jhjFuPQcDUnN34tB/HhK2MphpPQdZj5pGhZD8tyfwYqTRxeWjg0K907rdzGMzMw/KSK6sq0xOZDrdyWcHkosZS4+Lc8biwlGvSh43jAgIro5imU4ZTCxkAqQDlUqQgmw/WC8XyCir0g+XyWrrApgVSITCWNTSuG0tsoOvUgSbM9QSl0pkVDoZDGl7SLkL4jEHJnxRmKC6AMnol+21v4IIm5Jti+idyDKG5gZGbeRaJVAGAuOvNxaG848RECwkptXABkLIpVXY4xxy6zg1rLIeYGIrjfGbAo28/ccJjF0DgsNrvWRE1xLM4FwNqPbh9b6ht6HSfQOiZbWe3+pvHylCmKs+dNa3+m9/zCehQSQiiZ6bGB3kvf+sNZ6e5Xp5kkA7dla65f3hrJFGqBIdqtS6u3j6GSlmUA422/YsOFqY8yzeqt+hDtxvyUiunUKmnFEeJQx5t3e+12oEC6ZBDoVyDYAsfwQxhQXS1UPixK10+l8Qyn113Cb9zlbKeRQENHVBw4cOAW/H0VJLMUEyZ601RjzJhH7vddiNWAwtywsLPybXFP5nh05Hdq39/4N3vtulEJVTXxZSFEq4gRda+1lWmt4NeMYKwXeu9vtbiOivUiCTVPo4/tba7csLCxcH7fOSgcQvYFE9OnY+aPncEhYB0jg3LV///7jtm3bFk8DmxqS5NNfEGNhYAJp1RaBJJxixWXOudfKxj2yUlYWiXV0XT8ayPuFI3uZ+ccrHU98eJ7nLy9KsoymSsy3n1Ubl4QRoIzCrQx3amESalWMgGfgWXicc+51lU54AdJTYiWJ1veeFY2fhUZ3Iz9ylC2hEMmDO0T01X6ZvgkDYAvoxLOFy3L4pIiZyMx8CTN/O7GhV51nXAUDOBfuGZiNmVHL8PPCADPJy0iY/jXiHziE4RNfxeWVMGfkpCzL0AiqKOceA3FI567koWMgTk632/0h2OlCpNiwamJmAPHTnkXOuR3MjMznmUm9RCsOuphzDn0Zwjv2bs3YEpxzKHw5aqJzo5PTwmEJ7BXPYN/TwvM8/8haTEiKZM9EO5lriOixhBliJ7LSDBEJn6ws4JvMfOVadi9Lnv0CIsJ5zSB4EV1unoguiS7wlwUcBwUEvLGPmZ87DVfxqOjpY3g8Ed1IRP8bmUHeI/YyjIdd9/4LhkkvwUvuJCL0MUQGcUAl++2YSFzItxTRRtzqB1D/MNZ440OyLDsXol6kThG33TTWQ6YEMKMUqkRiIU39V4jo4865g9JhGJxz/8fM6Gh6GcRqQnwoXDPTefohSul9+/Y9AxJPxP+q8rgkrnDHMPr0fRnh8hYRfdFae3ZvMwgoiFKw+Ygx5nSlFPLp4MqszEkyKUCoHTt22PPPP/+gR5GZj87z/FQpFv0BY8wxqC3As1qtVtd7v4eZ/9ta+4BS6uta6++kxEc10by8Y9K46x3WWnRuPaRhh9DJZFl2aafT+WhpT2aigV4xTAN1zv3SMC5ba8Rex+OIb1lxc9nLOLHcsFjvKdgWwr7mnHuQmZ9WynKLmiQzP9059+ggMeOc+5d50ANGQTJxICzEOj74f+/PmIM1Ffll0BNe7+ssS0z4a0opiYnCgbSlQxwvooUGQyHLsh+edylwOCBKOCL6xBAl8Ulmfs7AhZuYHqcTEXL8oSUXKYO3NQwwH4gu/eXl5ec755ZFevelG9r+DpQGSXzgM0VOCPEYPrW4uHhi3baC9YxEgr+/SBoksY6f6MsIUQrkef6qIs9gsrf8Vqm9pcHMkDj2kP4PT+Eh3t3o9HIuuPfbqxTlRBlEfOA/ZbX32pwxMPFfomUilDn3itPhhMSqe8sgF7/4R96yaiEnF18zQAqEoIlz7l1y8UwCJg3KIykGWoBlVyQNYlwB/Zjilh6SIZn5FK31tZK61G+Fx+ZPO8extxtMH1IOCIddppRC17WwXtMnIyFYHEjHbdy4MSafrFQROefeZ4zZnNTj9yIWWZ4TM3sSzgtbwzif6U9NfTDO/PVcExxi8IpKbyegX+ZYSAg2xryZmc8M9GTmnyKirJ9JmHYEk6YNOFco9g2qFPGFKr3pnGKa+hTRSl1Cb4i5J9y8ql4BKWP3wf+PyJkkMfYFmKDVaiGf7h5UGrXbbeTXI7V67HjBvPjhZwnJFj9kziZkDHRow7E/b9VaXx/7Og3prYRqKUiFN4WExVH7AOEh3nuUhKFfQGjRNspExkparfUiMyNRFC+xF0msSqnHYmbzKPesA2L6uHPuKmvtpcgHkPpC+PURyBp3QX2f1voYY8yWldKP4YjBJe/9RyAJbjXGXF724AjRG+LJL5XCe/9n1tq3lo521QhJKvqzvff3Qgerevgj0BDd3fD3i9bas7CqkXxxj9b66ZAKZfr84O/kBcbl3BSxggb/oh3NuVrrf4+rpuqJWitExs7z/G9brdZroYdJY6vYWGtShDZLZW6SSAG093tvuMg59zZr7R+X5aRpALsSOop77z9rrX1ZXDnrQW9I6jYuwJlN0mNhaunpg5DkguxCXgWKhUJ9gLX2g977B6SoYU1WH8qppJvohXmev3Kccqp5hOhLQch672GKI3y91kPFDoC+BotBJ0nE1IWtVusO9PVdQ4dQyFgiogettWgwvYzZqrM0SDKArrDW/kWyDcwckALo1+u9v9sYgwIVcOMKRyYx6U8Oy72bFVCBK2NbE7FZBaLVxMwnEBHqFNYc4u85O6X7qhhAnufXdDod2JulahSnhKC5MvPpzHyE1npvkW1dA4Qu50ophG8f8d6j8RY8e2sxdPgFYIbuMMagNiP088ZA/h/Bz5p1VgazNAAAAABJRU5ErkJggg==\" style=\"width:calc(var(--s)*154.4)\">',
+  warnHands: '<img alt=\"\" src=\"data:image/png;base64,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\" style=\"width:calc(var(--s)*153.8)\">',
+}
+
+/* ================================================================ */
+const $ = id => document.getElementById(id)
+const clamp01 = v => (v = +v) > 0 ? (v < 1 ? v : 1) : 0
+const nz = (x, d, f) => clamp01((x - d) / (f - d))
+const now = () => performance.now()
+const SL = AbstandSand.SLICES                       // ordine dei video, del piatto e delle colonne: euphoria, rage, despair, revulsion, panic
+const EMOS = ['joy', 'anger', 'sadness', 'disgust', 'fear']   // ordine dei video in muting.py
+const NAME = { joy: 'euphoria', anger: 'rage', sadness: 'despair', disgust: 'revulsion', fear: 'panic' }
+const EMO_LABEL = { despair: 'DESPAIR', panic: 'PANIC', euphoria: 'EUPHORIA', rage: 'RAGE', revulsion: 'REVULSION' }
+
+/* ---------- misura dello schermo e griglia ---------- */
+const G = { W: 0, H: 0, m: 0, cw: 0, t: 0, rh: 0 }
+function layout() {
+  const W = innerWidth, H = innerHeight, r = document.documentElement.style
+  G.W = W; G.H = H; G.m = W * 0.018; G.cw = (W - 2 * G.m) / 7; G.t = H * 0.0295; G.rh = (H * 0.9697 - G.t) / 4
+  const set = (k, v) => r.setProperty(k, v + 'px')
+  set('--W', W); set('--H', H); set('--ux', W / 2000); set('--uy', H / 1222); set('--u', Math.min(W / 2000, H / 1222))
+  set('--m', G.m); set('--cw', G.cw); set('--t', G.t); set('--rh', G.rh)
+  r.setProperty('--s', Math.min(W / 2464, H / 1506) + 'px')
+  drawGrid()
+  Finale.layout({ back: $('dBack'), top: $('dTop'), sandSq: $('plateSq') })
+  R.dirty = true
+}
+let GRIDCUTS = null
+function drawGrid() {
+  const c = $('grid'), dpr = Math.min(2, devicePixelRatio || 1)
+  c.width = G.W * dpr; c.height = G.H * dpr
+  const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0)
+  x.clearRect(0, 0, G.W, G.H)
+  Finale.grid(x, G.W, G.H, GRIDCUTS)          // la stessa griglia 8 x 5 della dashboard (con i tagli attorno al testo, vedi LAYOUT)
+  // puntini sul bordo del riquadro video (stanno sopra il video)
+  const v = $('vdots'); v.width = G.W * dpr; v.height = G.H * dpr
+  const y = v.getContext('2d'); y.setTransform(dpr, 0, 0, dpr, 0, 0); y.fillStyle = '#cfcecc'
+  const sx = G.W / 2464, sy = G.H / 1506, rr = Math.max(1.5, Math.min(sx, sy) * 4.5)
+  Finale.COLS.forEach((cx, i) => Finale.ROWS.forEach((cy, j) => {
+    if (i && i < 8 && j && j < 5) return
+    y.beginPath(); y.arc(Math.round(cx * sx) + .5, Math.round(cy * sy) + .5, rr, 0, 7); y.fill()
+  }))
+}
+
+/* ---------- macchina da scrivere ---------- */
+let twToken = 0
+function spans(el, text) {
+  const chars = []
+  text.split('\n').forEach((line, i) => {
+    if (i) el.appendChild(document.createElement('br'))
+    for (const c of line) { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; el.appendChild(s); chars.push(s) }
+  })
+  return chars
+}
+function typeInto(el, text, ms = CONFIG.typeMs) {
+  const my = ++twToken
+  el._tw = my; el.innerHTML = ''
+  if (!text) return Promise.resolve(true)
+  const chars = spans(el, text)
+  const caret = document.createElement('span'); caret.className = 'caret'
+  return new Promise(res => {
+    let i = 0
+    const tick = () => {
+      if (el._tw !== my) return res(false)
+      if (i >= chars.length) return res(true)
+      chars[i].classList.add('v'); chars[i].after(caret); i++
+      const c = chars[i - 1].textContent
+      setTimeout(tick, c === ',' || c === '.' ? ms * 5 : ms * (0.6 + Math.random() * 0.8))
+    }
+    tick()
+  })
+}
+function stopTyping(el) { el._tw = -1; el.querySelectorAll('.caret').forEach(c => c.remove()) }
+function setInstant(el, text) { stopTyping(el); el.innerHTML = ''; el.textContent = text }
+function prefill(el, text) { stopTyping(el); el.innerHTML = ''; spans(el, text) }
+const removeCaret = el => el.querySelectorAll('.caret').forEach(c => c.remove())
+
+/* ---------- muting.py ---------- */
+const NET = { state: null, okAt: -1e9, busy: false, trace: [], sess: '' }
+const online = () => now() - NET.okAt < 1500
+const S = () => (online() ? NET.state : null)
+const simMode = () => !online() || !!(NET.state && NET.state.sim)
+async function poll() {
+  if (NET.busy) return
+  NET.busy = true
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 1200)
+  try {
+    const r = await fetch(CONFIG.server + '/state?from=' + NET.trace.length, { cache: 'no-store', signal: ac.signal })
+    if (r.ok) {
+      const s = await r.json()
+      if (s.trace_reset || s.session !== NET.sess) { NET.trace = (s.trace || []).slice(); NET.sess = s.session }
+      else if (s.trace) NET.trace.push(...s.trace)
+      delete s.trace
+      NET.state = s; NET.okAt = now()
+    }
+  } catch (e) { /* muting.py spento: modalita' demo nella pagina */ }
+  clearTimeout(to); NET.busy = false
+}
+setInterval(() => { if (!new URLSearchParams(location.search).has('demo')) poll() }, CONFIG.pollMs)
+async function cmd(name, participant) {
+  if (!online()) return null
+  try {
+    const r = await fetch(CONFIG.server + '/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd: name, participant: participant || '' }) })
+    return await r.json()
+  } catch (e) { return null }
+}
+
+/* ---------- simulazione da tastiera ---------- */
+const SIM = { hands: false, face: 0 /* 0 assente, 1 presente non centrato, 2 centrato */, react: null }
+
+/* ---------- volto ---------- */
+const CAM = { ok: false, err: '', face: {} }
+function setFace(o, present, x = .5, y = .5, size = 1) {
+  o.present = !!present && size >= CONFIG.minFaceSize
+  o.x = x; o.y = y; o.size = size
+  const dx = Math.abs(x - .5), dy = Math.abs(y - .5), tol = CONFIG.centerTol, lt = tol * CONFIG.lostTolFactor
+  o.centered = o.present && dx < tol && dy < tol * 1.3
+  o.aligned = o.present && dx < lt && dy < lt * 1.3
+  return o
+}
+setFace(CAM.face, false)
+function face() {
+  if (simMode()) return setFace({}, SIM.face > 0, SIM.face === 2 ? .5 : .8, .5, 1)
+  if (CONFIG.faceSource === 'browser' && CAM.ok) return CAM.face
+  const s = S()
+  if (s.face_pos_known) return setFace({}, s.face_present, s.face_x == null ? .5 : 1 - s.face_x, s.face_y == null ? .5 : s.face_y, s.face_w == null ? 1 : s.face_w)
+  return setFace({}, !!s.face_ok, .5, .5, 1)   // senza posizione: basta che il volto venga letto
+}
+function hands() {
+  if (simMode()) return SIM.hands
+  return !!S().contact
+}
+async function initBrowserCamera() {
+  if (CONFIG.faceSource !== 'browser') return
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false })
+    v.srcObject = stream; await v.play(); $('cam').srcObject = stream; $('cam').play().catch(() => {})
+    const vision = await import(CONFIG.mediapipe + '/vision_bundle.mjs')
+    const fs = await vision.FilesetResolver.forVisionTasks(CONFIG.mediapipe + '/wasm')
+    const opts = d => ({ baseOptions: { modelAssetPath: CONFIG.faceModel, delegate: d }, runningMode: 'VIDEO' })
+    let det; try { det = await vision.FaceDetector.createFromOptions(fs, opts('GPU')) } catch (e) { det = await vision.FaceDetector.createFromOptions(fs, opts('CPU')) }
+    CAM.ok = true
+    const loop = () => {
+      if (v.readyState >= 2) {
+        const r = det.detectForVideo(v, now()), vw = v.videoWidth || 640, vh = v.videoHeight || 480
+        let b = null; for (const d of r.detections || []) if (!b || d.boundingBox.width > b.width) b = d.boundingBox
+        b ? setFace(CAM.face, true, 1 - (b.originX + b.width / 2) / vw, (b.originY + b.height / 2) / vh, b.width / vw) : setFace(CAM.face, false)
+      }
+      setTimeout(loop, 70)
+    }
+    loop()
+  } catch (e) { CAM.err = String(e && e.message || e); console.warn('[abstand] camera nel browser non disponibile:', e) }
+}
+
+/* ---------- condizioni con tenuta nel tempo ---------- */
+const FL = {}
+function flag(k, v) { const f = FL[k]; if (!f || f.v !== v) FL[k] = { v, t: now() } }
+const held = (k, v, ms) => FL[k] && FL[k].v === v && now() - FL[k].t >= ms
+
+/* ---------- stato ---------- */
+const ST = { step: 'idle', t0: now(), typed: false, subject: '', manual: false }
+const T = {}
+const R = { active: false, p: 0, t0: 0, done: false, model: null, dirty: true, qr: null, qrAt: 0 }
+let sand = null
+
+/* posizioni (quote y sul foglio 2464 x 1506 delle grafiche) e tagli della griglia di ogni schermata prima dei video */
+const LAYOUT = {
+  headphones: { icon: 469, txt: 750, cuts: { v: [[3, 2, 3], [4, 1, 3], [5, 2, 3]] } },
+  hands: { txt: 753, cuts: { v: [[3, 2, 3], [4, 2, 3], [5, 2, 3]] } },
+  face: { txt: 898, cuts: { v: [[3, 2, 4], [4, 1, 4], [5, 2, 4]], h: [[3, 2, 6]] } },
+  advisory: { txt: 748, cuts: { v: [[3, 1, 4], [4, 1, 4], [5, 1, 4]], h: [[2, 2, 6], [3, 2, 6]] } },
+  alert: { icon: 460, ttl: 750, txt: 1034, cuts: { v: [[3, 2, 4], [4, 1, 4], [5, 2, 4]] } },
+  complete: { ttl: 780, txt: 985, cuts: { v: [[3, 2, 4], [4, 2, 4], [5, 2, 4]], h: [[3, 2, 6]] } },
+  gap: { cuts: { v: [[3, 2, 3], [4, 2, 3], [5, 2, 3]] } },   // conto alla rovescia: solo la fascia della scritta
+  video: { cuts: null },
+}
+function applyLayout(key) {
+  const L = LAYOUT[key] || LAYOUT.complete
+  for (const [el, k] of [[msg.icon, 'icon'], [msg.ttl, 'ttl'], [msg.txt, 'txt']]) el.style.setProperty('--y', L[k] || 753)
+  const cuts = L.cuts || null
+  if (JSON.stringify(cuts) !== JSON.stringify(GRIDCUTS)) { GRIDCUTS = cuts; drawGrid() }
+}
+const msg = { icon: $('icon'), ttl: $('ttl'), txt: $('txt'), frame: $('camframe') }
+function show(id) {
+  for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id)
+  $('app').classList.toggle('vid', id === 's-video')
+}
+async function message({ icon = '', title = '', text = '', frame = false, typeTitle = true, speed, loose = false, alert = false, layout = '' }) {
+  show('s-msg'); applyLayout(layout)
+  msg.txt.classList.toggle('loose', loose); msg.ttl.parentElement.classList.toggle('alert', alert)
+  msg.icon.className = 'iconbox'
+  msg.icon.innerHTML = icon ? ICON[icon] : ''
+  msg.frame.classList.toggle('show', frame)
+  stopTyping(msg.ttl); stopTyping(msg.txt); msg.ttl.innerHTML = ''; msg.txt.innerHTML = ''
+  const step = ST.step
+  if (title) {
+    if (typeTitle) { if (text) prefill(msg.txt, text); if (!await typeInto(msg.ttl, title, speed)) return false; removeCaret(msg.ttl) }
+    else setInstant(msg.ttl, title)
+  }
+  if (text && !await typeInto(msg.txt, text, speed)) return false
+  return ST.step === step
+}
+
+function go(step) {
+  ST.step = step; ST.t0 = now(); ST.typed = false; ST.typedAt = 0; ST.frameAt = 0
+  $('logo').style.opacity = ''
+  const done = ok => { if (ok && ST.step === step) { ST.typed = true; ST.typedAt = now() } }
+  $('app').classList.toggle('awake', step !== 'idle')
+  $('app').classList.toggle('dash', step === 'replay' || step === 'result')
+  switch (step) {
+    case 'idle':
+      show(null); stopVideo(); if (sand) sand.pause(); R.active = false
+      R.qr = null
+      { const s = S(); if (s && s.mode !== 'idle') cmd('reset') }
+      break
+    case 'headphones': message({ icon: 'headphones', text: TEXT.headphones, layout: 'headphones' }).then(done); break
+    case 'hands': message({ text: TEXT.hands, layout: 'hands' }).then(done); break
+    case 'face': message({ text: TEXT.face, layout: 'face' }).then(done); break
+    case 'advisory': message({ text: TEXT.advisory, loose: true, layout: 'advisory' }).then(done); break
+    case 'test': startTest(); break
+    case 'complete': message({ title: TEXT.completeTitle, text: TEXT.completeText, layout: 'complete' }).then(done); break
+    case 'replay': startReplay(); break
+    case 'result': showResult(); break
+  }
+}
+
+/* ---------- istruzioni: leggere, fare, poi si va avanti ---------- */
+function tickHands() {
+  if (ST.typed && now() - ST.typedAt > CONFIG.handsReadSeconds * 1000 && held('handsI', true, CONFIG.handsHold * 1000)) go('face')
+}
+function tickFace(fc) {
+  camUI(fc)
+  if (!ST.frameAt) {
+    if (ST.typed && now() - ST.typedAt > CONFIG.faceReadSeconds * 1000) { ST.frameAt = now(); msg.frame.classList.add('show') }
+    return
+  }
+  if (now() - ST.frameAt > CONFIG.faceFrameSeconds * 1000 && held('centered', true, CONFIG.faceHold * 1000)) go('advisory')
+}
+
+/* ================================================================
+   TEST
+   Con muting.py acceso: la sessione la conduce muting.py (fasi, durate dei video, dati, profilo);
+   la pagina mostra i video quando muting.py e' nella fase "stim", e lo mette in pausa se si staccano
+   le mani o il volto esce dal riquadro.
+   Senza muting.py: la pagina simula tutto da sola (demo).
+   ================================================================ */
+function subjectId() {
+  let n = 0
+  try { n = (+localStorage.getItem('abstand.subject') || 400) + 1; localStorage.setItem('abstand.subject', n) } catch (e) { n = 400 + Math.floor(Math.random() * 600) }
+  return String(n).padStart(4, '0')
+}
+function startTest() {
+  ST.subject = subjectId(); ST.manual = false
+  Object.assign(T, { srv: online(), started: false, startAt: 0, cmdAt: 0, sess: '', playing: null, paused: null,
+    // demo locale
+    pausedAt: 0, i: -1, phase: 'gap', clock: 0, phaseAt: 0, samples: [], nextSample: 0, fallback: false, perVideo: EMOS.map(() => []), final: null })
+  SIM.react = { face: .15 + Math.random() * .8, skin: .15 + Math.random() * .8, f: [0, 0, 0, 0, 0] }
+  show('s-video'); hidePlayer(); countdown(null)   // toglie i tagli della schermata precedente
+}
+/* countdown tra un video e l'altro (null = nascosto) */
+function countdown(sec) {
+  const g = $('gap')
+  if (sec == null) { g.classList.remove('show'); applyLayout('video'); return }
+  applyLayout('gap')
+  const n = Math.max(1, Math.ceil(sec - .05)), t = 'Next video in ' + n + (n === 1 ? ' second' : ' seconds')
+  if (g.textContent !== t) g.textContent = t
+  g.classList.add('show')
+}
+function hidePlayer() { const p = $('player'); p.pause(); p.style.visibility = 'hidden'; $('ph').classList.remove('show') }
+function stopVideo() { const p = $('player'); p.pause(); p.removeAttribute('src'); p.load(); p.style.visibility = 'hidden'; $('ph').classList.remove('show') }
+function playVideo(src, name, onEnd) {
+  const p = $('player')
+  $('gap').classList.remove('show'); $('ph').classList.remove('show')
+  $('phName').textContent = name.toUpperCase(); $('phInfo').textContent = 'placeholder · video not found'
+  p.style.visibility = 'visible'; T.fallback = false
+  p.onerror = () => { T.fallback = true; p.style.visibility = 'hidden'; $('ph').classList.add('show') }
+  p.onended = () => { p.style.visibility = 'hidden'; onEnd && onEnd() }
+  fitVideo(p, src.split('/').pop().split('.')[0].toLowerCase())
+  p.muted = false; p.src = src
+  playSafe()
+}
+/* il video copre tutto il riquadro (object-fit: cover); CONFIG.videoFit dice cosa tenere in vista */
+function fitVideo(p, key) {
+  const fit = CONFIG.videoFit[key] || {}
+  p.style.objectPosition = '50% 50%'
+  p.style.transform = fit.zoom ? 'scale(' + fit.zoom + ')' : ''
+  cancelAnimationFrame(fitVideo.raf)
+  if (!fit.focus) return
+  const follow = () => {
+    if (p.videoWidth) {
+      const seen = (p.videoWidth / p.videoHeight) / (p.clientWidth / p.clientHeight)   // parte di altezza visibile
+      if (seen < 1) {
+        const k = fit.focus, t = p.currentTime
+        let i = 0
+        while (i < k.length - 2 && t > k[i + 1][0]) i++
+        const u = Math.min(1, Math.max(0, (t - k[i][0]) / (k[i + 1][0] - k[i][0])))
+        const c = k[i][1] + (k[i + 1][1] - k[i][1]) * u * u * (3 - 2 * u)
+        p.style.objectPosition = '50% ' + (100 * Math.min(1, Math.max(0, (c - seen / 2) / (1 - seen)))).toFixed(2) + '%'
+      }
+    }
+    fitVideo.raf = requestAnimationFrame(follow)
+  }
+  follow()
+}
+function playSafe() {
+  const p = $('player')
+  if (T.fallback || !p.getAttribute('src')) return
+  const pr = p.play()
+  if (pr && pr.catch) pr.catch(err => {
+    if (err && err.name === 'NotAllowedError') { p.muted = true; p.play().catch(() => {}); toast('Audio bloccato dal browser: clic sulla pagina, o avvia con AVVIA.command') }
+  })
+}
+function showPause(reason) {
+  T.paused = reason; T.pausedAt = now()
+  $('player').pause()
+  const title = reason === 'hands' ? TEXT.handsTitle : reason === 'face' ? TEXT.faceTitle : TEXT.pausedTitle
+  const text = reason === 'hands' ? TEXT.pauseHands : reason === 'face' ? TEXT.pauseFace : TEXT.pauseOperator
+  message({ icon: reason === 'face' ? 'warnFace' : 'warnHands', title, text, typeTitle: false, speed: 18, alert: true, layout: 'alert' })
+}
+/* problema risolto: l'errore sparisce e il video riparte, ma non prima di errorSeconds */
+function resolvePause(want) {
+  if (T.paused === 'operator') return hidePause()
+  if (!want && now() - T.pausedAt >= CONFIG.errorSeconds * 1000) hidePause()
+}
+function hidePause() {
+  T.paused = null
+  show('s-video')
+  const p = $('player')
+  if (p.style.visibility === 'visible') playSafe()
+}
+/* motivo di pausa voluto adesso (o null), con tenuta nel tempo */
+function wantedPause() {
+  const fc = face()
+  flag('hands', hands()); flag('aligned', fc.aligned)
+  if (ST.manual) return 'operator'
+  const handsLost = held('hands', false, 500), faceLost = held('aligned', false, 700)
+  if (T.paused && T.paused !== 'operator') {   // gia' in pausa: riprende solo se tutto e' a posto da ~1 s
+    const ok = CONFIG.resumeHold * 1000
+    if (held('hands', true, ok) && held('aligned', true, ok)) return null
+    if (T.paused === 'face' && handsLost) return 'hands'
+    return T.paused
+  }
+  if (handsLost) return 'hands'
+  if (faceLost) return 'face'
+  return null
+}
+function tickTest(dt) {
+  if (T.srv && !online()) { toast('muting.py non risponde'); return }
+  const want = wantedPause()
+  if (want && want !== T.paused) showPause(want)
+  else if (T.paused && !want) resolvePause(want)
+  return T.srv ? tickTestServer() : tickTestLocal(dt)
+}
+
+/* --- con muting.py --- */
+function tickTestServer() {
+  const s = S(); if (!s) return
+  const t = now()
+  if (!T.started) {
+    if (s.mode === 'running' && s.session) { T.started = true; T.sess = s.session; return }
+    if (t - T.startAt > 1500) {   // avvio (riprova finche' muting.py non accetta, es. contatto non ancora letto)
+      T.startAt = t
+      cmd('start', ST.subject).then(r => { if (r && !r.ok) console.log('[abstand] start:', r.msg) })
+    }
+    return
+  }
+  if (s.session !== T.sess) return
+  if (s.mode === 'finished' || s.mode === 'stopped') return finishTestServer(s)
+  if (s.mode !== 'running') return
+  // pausa di muting.py allineata a quella della cabina
+  if (s.paused !== !!T.paused && t - T.cmdAt > 800) { T.cmdAt = t; cmd('pause') }
+  if (T.paused) return
+  if (s.phase === 'stim') {
+    countdown(null)
+    if (T.playing !== s.idx) {
+      T.playing = s.idx
+      const emo = s.clip_order ? s.clip_order[s.idx] : EMOS[s.idx]
+      const file = s.clips && s.clips[emo] ? s.clips[emo].file : NAME[emo] + '.mp4'
+      playVideo(CONFIG.server + '/clips/' + file, NAME[emo] || emo)
+    } else if ($('player').paused && $('player').style.visibility === 'visible' && !$('player').ended) playSafe()
+    if (T.fallback) $('phInfo').textContent = 'placeholder · ' + (s.t_left || 0).toFixed(0) + 's · video not found'
+  } else {
+    if (T.playing === s.idx && $('player').style.visibility === 'visible') hidePlayer()
+    const last = s.phase === 'rec' && s.idx >= EMOS.length - 1   // dopo l'ultimo video niente countdown
+    countdown(!last && s.rest ? s.rest.left : null)
+  }
+}
+function finishTestServer(s) {
+  stopVideo()
+  const tune = s.tune || { P_DEAD: .05, P_FULL: .55 }
+  const byEmo = {}; s.emos.forEach(e => byEmo[e.emo] = e)
+  const f = SL.map(n => { const k = Object.keys(NAME).find(x => NAME[x] === n); return byEmo[k] ? clamp01(byEmo[k].V) : 0 })
+  const Ps = EMOS.map(k => byEmo[k] ? clamp01(byEmo[k].P) : 0)
+  const skin = second(Ps)
+  const prof = s.profile || 1
+  // campioni per il resoconto, dal tracciato di muting.py: [t, µS, volto max, indice video, fase]
+  const tr = NET.trace.slice()
+  const stimT = EMOS.map((_, i) => { const r = tr.filter(x => x[3] === i && x[4] === 1); return r.length ? [r[0][0], r[r.length - 1][0]] : null })
+  let lastRel = 0, lastFace = 0
+  const win = windows(tr), begin = (win.find(w => w) || [0])[0]
+  T.samples = tr.filter(row => row[0] >= begin).map(row => {
+    const [tt, g, fm, i, ph] = row
+    let col = 0; win.forEach((w, k) => { if (w && tt >= w[0]) col = k })
+    const base = s.emos[col] && s.emos[col].g_base
+    if (g != null && base) lastRel = g / base - 1
+    if (fm != null) lastFace = fm
+    const fv = SL.map(n => {
+      const k = Object.keys(NAME).find(x => NAME[x] === n), ki = EMOS.indexOf(k), V = byEmo[k] ? clamp01(byEmo[k].V) : 0
+      if (i > ki || (i === ki && ph === 2)) return V
+      if (i === ki && ph === 1 && stimT[ki]) return V * clamp01((tt - stimT[ki][0]) / Math.max(1, stimT[ki][1] - stimT[ki][0]))
+      return 0
+    })
+    return { t: tt, i: col, f: fv, skin: nz(lastRel, tune.P_DEAD, tune.P_FULL), g: lastRel, face: lastFace }
+  })
+  const immunity = 1 - (f.reduce((a, b) => a + b, 0) / 5 * .5 + skin * .5)
+  T.final = { f, skin, profile: prof, immunity, duration: tr.length ? tr[tr.length - 1][0] : 0, state: s, trace: tr, cols: serverColumns(s, tr, byEmo) }
+  const after = tr.filter(r => r[0] >= begin)
+  const sig = signal(after.map(r => [r[0], r[1]]), after.map(r => [r[0], r[2]]), SL.map(n => win[EMOS.indexOf(keyOf(n))]))
+  T.final.cols.forEach((col, k) => Object.assign(col, sig.cols[k]))
+  T.final.range = sig.range
+  if (s.sim && (tr.length < 2 || tr[tr.length - 1][0] < 30)) {   // solo in simulazione: video saltati, nessun dato
+    const d = fakeSession(4); T.samples = d.samples; T.final = d.final
+    toast('Video saltati: resoconto con dati finti')
+  }
+  go('complete')
+}
+
+/* --- le cinque colonne della dashboard (ordine del piatto): valori finali e curve di pelle e volto ---
+   Le curve rifanno il calcolo di muting.py (media degli ultimi 2 s, stesse soglie), quindi il picco di
+   ogni colonna corrisponde al numero scritto sopra. */
+const NP_COL = 56
+const keyOf = n => Object.keys(NAME).find(x => NAME[x] === n)
+function rolling(points, win) {          // points: [t, v] -> media degli ultimi win secondi
+  return points.map(([t], i) => { let a = 0, n = 0; for (let j = i; j >= 0 && t - points[j][0] <= win; j--) { a += points[j][1]; n++ } return [t, a / n] })
+}
+function bins(points, t0, t1) {   // punti [t, v] -> NP_COL valori nell'intervallo, senza toccarne l'altezza
+  const sum = new Array(NP_COL).fill(0), num = new Array(NP_COL).fill(0), pos = t => (t - t0) / Math.max(.1, t1 - t0) * (NP_COL - 1)
+  for (const [t, v] of points) { const i = Math.max(0, Math.min(NP_COL - 1, Math.round(pos(t)))); sum[i] += v; num[i]++ }
+  const have = num.map((n, i) => n ? i : -1).filter(i => i >= 0)
+  const out = sum.map((v, i) => {                 // caselle senza campioni: si collegano le vicine
+    if (num[i]) return v / num[i]
+    const a = have.filter(j => j < i).pop(), b = have.find(j => j > i)
+    if (a == null && b == null) return 0
+    if (a == null) return sum[b] / num[b]
+    if (b == null) return sum[a] / num[a]
+    return sum[a] / num[a] + (sum[b] / num[b] - sum[a] / num[a]) * (i - a) / (b - a)
+  })
+  return out.map((v, i) => (out[Math.max(0, i - 1)] + 2 * v + out[Math.min(NP_COL - 1, i + 1)]) / 4)
+}
+function resample(points, t0, t1, peak, activeEnd = t1) {   // curva del punteggio: nel tratto fino ad activeEnd il massimo vale 'peak'
+  if (peak <= 0) return new Array(NP_COL).fill(0)
+  const soft = bins(points, t0, t1), pos = t => (t - t0) / Math.max(.1, t1 - t0) * (NP_COL - 1)
+  const end = Math.max(1, Math.min(NP_COL - 1, Math.round(pos(activeEnd))))
+  const hi = Math.max(...soft.slice(0, end + 1))
+  if (hi < .01) return soft.map((_, i) => peak * Math.exp(-Math.pow((i - end / 2) / (NP_COL / 10), 2)))   // traccia mancante: un solo picco al centro del video
+  return soft.map(v => Math.min(1, v * peak / hi))
+}
+/* IL GRAFICO: il segnale come lo leggono i sensori, continuo e su un'unica scala per tutta la sessione.
+   skin = [t, µS o null], face = [t, 0..1]. Dopo un contatto perso si saltano 2 s (assestamento elettrodi). */
+function signal(skin, face, wins) {
+  let lost = -1e9
+  const good = skin.filter(([t, g]) => { if (g == null) { lost = t; return false } return t - lost > 2 })
+  const g = rolling(good, 1), f = rolling(face.filter(p => p[1] != null), 1)
+  const lo = g.length ? Math.min(...g.map(p => p[1])) : 0, hi = g.length ? Math.max(...g.map(p => p[1])) : 0
+  const span = Math.max(hi - lo, .15 * lo, .5)          // scala minima: chi non reagisce resta quasi piatto
+  const y = g.map(([t, v]) => [t, .08 + .9 * (v - lo) / span])
+  const cols = wins.map(w => {
+    const zero = new Array(NP_COL).fill(0)
+    if (!w) return { sc: zero, vc: zero }
+    const cut = a => a.filter(p => p[0] >= w[0] && p[0] <= w[1])
+    return { sc: cut(y).length ? bins(cut(y), w[0], w[1]) : zero, vc: cut(f).length ? bins(cut(f), w[0], w[1]) : zero }
+  })
+  return { cols, range: g.length ? [lo, hi] : null }
+}
+/* la colonna di un'emozione va dall'inizio del suo video all'inizio del video successivo:
+   dentro ci stanno la reazione e poi il tempo per calmarsi (recupero + riposo) */
+function windows(tr) {
+  const start = EMOS.map((_, i) => { const r = tr.find(x => x[3] === i && x[4] === 1) || tr.find(x => x[3] === i); return r ? r[0] : null })
+  const end = tr.length ? tr[tr.length - 1][0] : 0
+  return start.map((t0, i) => t0 == null ? null : [t0, start.slice(i + 1).find(t => t != null) ?? end])
+}
+function serverColumns(s, tr, byEmo) {
+  const tune = s.tune || { P_DEAD: .05, P_FULL: .45, V_DEAD: .3, V_FULL: .9 }
+  const win = windows(tr)
+  return SL.map(name => {
+    const e = byEmo[keyOf(name)] || {}, vi = EMOS.indexOf(keyOf(name))
+    const P = clamp01(e.P || 0), V = clamp01(e.V || 0)
+    if (!win[vi]) return { P, V, t0: 0, t1: 1, ss: new Array(NP_COL).fill(0), vs: new Array(NP_COL).fill(0) }
+    const [t0, t1] = win[vi], rows = tr.filter(r => r[0] >= t0 && (r[0] < t1 || vi === EMOS.length - 1))
+    // pelle e volto restano confrontati col riposo di QUESTA emozione anche mentre ci si calma
+    const skin = rolling(rows.filter(r => r[1] != null && e.g_base).map(r => [r[0], r[1] / e.g_base - 1]), 2)
+      .map(([t, v]) => [t, nz(v, tune.P_DEAD, tune.P_FULL)])
+    // volto: salita di ogni espressione sulla sua baseline (6o campo del tracciato)
+    const base = tr.filter(r => r[3] === vi && r[4] === 0 && r[5]), seen = rows.filter(r => r[5])
+    const med = j => { const a = base.map(r => r[5][j]).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0 }
+    const rise = EMOS.map((_, j) => { const b = med(j); return rolling(seen.map(r => [r[0], r[5][j] - b]), 2) })
+    const face = seen.map((r, i) => [r[0], nz(Math.max(...rise.map(a => a[i][1])), tune.V_DEAD, tune.V_FULL)])
+    const own = ph => { const r = rows.filter(x => x[3] === vi && ph.includes(x[4])); return r.length ? r[r.length - 1][0] : t1 }
+    return { P, V, t0, t1, ss: resample(skin, t0, t1, P, own([1, 2])), vs: resample(face, t0, t1, V, own([1])) }
+  })
+}
+
+/* --- demo senza muting.py --- */
+function tickTestLocal(dt) {
+  if (T.paused) return
+  T.clock += dt
+  if (T.phase === 'gap') countdown((T.i < 0 ? 1.2 : CONFIG.gapSeconds) - (T.clock - T.phaseAt)); else countdown(null)
+  if (T.phase === 'gap' && T.clock - T.phaseAt >= (T.i < 0 ? 1.2 : CONFIG.gapSeconds)) {
+    T.i++; T.phase = 'video'; T.phaseAt = T.clock
+    const name = CONFIG.videos[T.i]
+    playVideo(CONFIG.videoDir + name + CONFIG.videoExt, name, () => { if (T.phase === 'video') endVideoLocal() })
+  } else if (T.phase === 'video' && T.fallback) {
+    const el = T.clock - T.phaseAt
+    $('phInfo').textContent = 'placeholder · ' + Math.max(0, CONFIG.fallbackVideoSeconds - el).toFixed(1) + 's · video not found'
+    if (el >= CONFIG.fallbackVideoSeconds) endVideoLocal()
+  }
+  if (T.clock >= T.nextSample) {
+    T.nextSample = T.clock + 0.1
+    const k = SL.indexOf(CONFIG.videos[Math.max(0, T.i)]), Sm = SIM.react, t = T.clock
+    const wob = .5 + .5 * Math.sin(t * 1.3 + T.i * 2) * Math.sin(t * .37 + 1)
+    const inst = clamp01(Sm.face * (.25 + .75 * wob) + (Math.random() < .02 ? Math.random() * .5 : 0) - .1)
+    if (T.phase === 'video' && k >= 0) Sm.f[k] += (inst - Sm.f[k]) * .05
+    const skin = clamp01(Sm.skin * (.45 + .35 * Math.sin(t * .31 + T.i) + .2 * Math.sin(t * 1.7)) + .05 * Math.random())
+    T.samples.push({ t, i: Math.max(0, T.i), f: Sm.f.slice(), skin, g: skin, face: T.phase === 'video' ? inst : inst * .3 })
+    if (T.phase === 'video') T.perVideo[Math.max(0, T.i)].push(skin)
+  }
+}
+function endVideoLocal() {
+  hidePlayer()
+  if (T.i >= CONFIG.videos.length - 1) return finishTestLocal()
+  T.phase = 'gap'; T.phaseAt = T.clock
+}
+function second(a) { const s = a.slice().sort((x, y) => y - x); return s.length > 1 ? s[1] : (s[0] || 0) }
+function finishTestLocal() {
+  stopVideo()
+  const last = T.samples[T.samples.length - 1] || { f: [0, 0, 0, 0, 0] }
+  const f = last.f.slice(), skin = second(T.perVideo.map(a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0))
+  const fv = second(f) >= .35, sk = skin >= .35
+  const profile = fv && sk ? 4 : Math.max(skin, ...f) < .08 ? 1 : sk ? 2 : 3
+  const cols = SL.map((name, k) => {
+    const vi = CONFIG.videos.indexOf(name), rows = T.samples.filter(x => x.i === vi)
+    const P = rows.length ? Math.max(...rows.map(x => x.skin)) : 0, V = f[k]
+    const t0 = rows.length ? rows[0].t : 0, t1 = rows.length ? rows[rows.length - 1].t : 1
+    const sk = rows.map(x => [x.t, x.skin]), fc = rows.map(x => [x.t, x.face])
+    return { P, V, t0, t1, ss: resample(sk, t0, t1, P), vs: resample(fc, t0, t1, V), sc: bins(sk, t0, t1), vc: bins(fc, t0, t1) }
+  })
+  T.final = { f, skin, profile, immunity: 1 - (f.reduce((a, b) => a + b, 0) / 5 * .5 + skin * .5), duration: T.clock, state: null, trace: [], cols }
+  go('complete')
+}
+
+/* ================================================================
+   RESOCONTO VELOCIZZATO
+   ================================================================ */
+const emptyModel = () => ({ cols: SL.map(() => ({ face: 0, skin: 0, q: 0, sc: new Array(NP_COL).fill(0), vc: new Array(NP_COL).fill(0) })), plate: [0, 0, 0, 0, 0], profile: 0, zoom: '', qr: null, range: null })
+/* le due miniature in basso sono una foto del piatto vuoto: si prende all'avvio, a dashboard nascosta */
+function prepareThumbs(then) {
+  if (Finale.hasSnap()) { if (then) then(); return }
+  sand.jump({ despair: 0, panic: 0, euphoria: 0, rage: 0, revulsion: 0, skin: 0 }); sand.resume()
+  setTimeout(() => {
+    const cv = $('sand')
+    if (cv.width === cv.height) { Finale.snapshot(cv); R.dirty = true }   // quadrato = la sabbia e' stata disegnata
+    if (!R.active) sand.pause()
+    if (then) then()
+  }, 900)
+}
+function startReplay() {
+  show('s-dash')
+  sand.jump({ despair: 0, panic: 0, euphoria: 0, rage: 0, revulsion: 0, skin: 0 }); sand.resume()
+  prepareThumbs()                                   // di norma e' gia' pronta dall'avvio
+  R.active = true; R.p = 0; R.t0 = now(); R.done = false; R.qr = null; R.revealAt = 0; R.view = restView(); R.model = emptyModel(); R.dirty = true
+}
+/* stato delle colonne al secondo t della sessione (null = tutto concluso) */
+function modelAt(t) {
+  const m = emptyModel()
+  m.range = T.final.range
+  T.final.cols.forEach((c, k) => {
+    const q = t == null ? 1 : clamp01((t - c.t0) / Math.max(.1, c.t1 - c.t0))
+    const upTo = (a, full) => q >= 1 ? full : q <= 0 ? 0 : Math.min(full, Math.max(0, ...a.slice(0, Math.floor(q * (NP_COL - 1)) + 1)))
+    m.cols[k] = { q, sc: c.sc, vc: c.vc, face: upTo(c.vs, c.V), skin: upTo(c.ss, c.P) }
+    m.plate[k] = m.cols[k].face
+  })
+  return m
+}
+const zoomLabel = k => 'S-0' + (k + 1) + ' · ' + EMO_LABEL[SL[k]] + ' · ×' + (T.final.duration / CONFIG.replaySeconds).toFixed(1)
+function tickReplay() {
+  const n = T.samples.length
+  R.p = clamp01(((now() - R.t0) / 1000 - CONFIG.emptyHold) / CONFIG.replaySeconds)
+  if (n && R.p > 0) {
+    const s = T.samples[Math.min(n - 1, Math.floor(R.p * (n - 1)))]
+    const m = modelAt(R.p >= 1 ? null : s.t)
+    const vals = { skin: R.p >= 1 ? T.final.skin : s.skin }; SL.forEach((k, j) => vals[k] = m.plate[j])
+    sand.set(vals)
+    const k = R.p >= 1 ? m.plate.indexOf(Math.max(...m.plate)) : SL.indexOf(CONFIG.videos[s.i])
+    if (k >= 0 && Math.max(vals.skin, ...m.plate) > .08) m.zoom = zoomLabel(k)
+    R.model = m; R.dirty = true
+  }
+  if (R.p >= 1 && !R.done) {
+    R.done = true
+    const run = R.t0
+    setTimeout(() => ST.step === 'replay' && R.t0 === run && go('result'), 300)
+  }
+}
+/* passaggi del finale: dashboard piena (data s) → risultati inizio: piatto grande e i 4 profili (k) → risultati fine: profilo acceso, titolo e QR (final) */
+const restView = () => ({ k: 0, final: 0 })
+function revealTimes() {
+  const c = CONFIG.reveal
+  const move = c.data, final = move + c.move + c.hold
+  return { move, final, end: final + c.final }
+}
+const revealSeconds = () => R.revealAt ? (now() - R.revealAt) / 1000 : 0
+function viewAt(t) {
+  const c = CONFIG.reveal, at = revealTimes(), ease = u => u * u * (3 - 2 * u)
+  const step = (from, dur) => ease(clamp01((t - from) / dur))
+  return { k: step(at.move, c.move), final: step(at.final, c.final) }
+}
+function drawDash() {
+  const m = R.model || emptyModel()
+  if (R.revealAt) {
+    const v = viewAt(revealSeconds())
+    if (['k', 'final'].some(key => v[key] !== R.view[key])) R.dirty = true
+    R.view = v
+  }
+  if (R.dirty) { Finale.drawBack(m, R.view); R.dirty = false }
+  m.qr = R.qr
+  Finale.drawTop(m, $('sand'), R.view)      // ogni fotogramma: la lente segue la sabbia
+}
+/* ================================================================
+   PROFILO + QR (stesso formato v:2 della dashboard vecchia, letto dalla webapp)
+   ================================================================ */
+const b64url = str => btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+function curves(trace, emos) {
+  return EMOS.map((emo, i) => {
+    const rows = trace.filter(r => r[3] === i); if (!rows.length) return null
+    const t0 = rows[0][0], at = ph => { const r = rows.find(r => r[4] === ph); return r ? Math.round(r[0] - t0) : null }
+    const n = Math.floor(rows[rows.length - 1][0] - t0) + 1, base = emos[i] && emos[i].g_base
+    const b = new Uint8Array(2 * n).fill(255)
+    for (let k = 0; k < n; k++) {
+      const sec = rows.filter(r => r[0] - t0 >= k && r[0] - t0 < k + 1)
+      const g = sec.map(r => r[1]).filter(x => x != null), f = sec.map(r => r[2]).filter(x => x != null)
+      if (g.length && base) b[k] = Math.max(0, Math.min(254, Math.round((g.reduce((a, c) => a + c) / g.length / base - 1) * 100) + 50))
+      if (f.length) b[n + k] = Math.round(Math.max(0, Math.min(1, f.reduce((a, c) => a + c) / f.length)) * 100)
+    }
+    let s = ''; b.forEach(x => s += String.fromCharCode(x))
+    return [at(1), at(2), n, b64url(s)]
+  })
+}
+/* Nel QR entrano solo i dati che la webapp legge. Le curve nel tempo le usa solo per l'area piu' sensibile
+   (media piu' alta di pelle e volto): si manda solo quella, cosi' il codice e' molto meno fitto. */
+function topArea(e) {
+  const order = ['sadness', 'fear', 'joy', 'anger', 'disgust']      // RADAR_ORDER della webapp
+  const score = k => e[EMOS.indexOf(k)][0] + e[EMOS.indexOf(k)][1]
+  return EMOS.indexOf(order.reduce((best, k) => score(k) > score(best) ? k : best))
+}
+function reportUrl(withCurve = true) {
+  const F = T.final, s = F.state, r2 = x => x == null ? 0 : +(+x).toFixed(2)
+  let d
+  if (s) {
+    const e = s.emos.map(e => [r2(e.P), r2(e.V), e.rel == null ? 0 : +(e.rel * 100).toFixed(1), e.face_emo ? EMOS.indexOf(e.face_emo) : -1, r2(e.g_base), r2(e.g_peak)])
+    d = { v: 2, no: s.no || 0, n: s.participant || ST.subject, pr: s.profile, emo: EMOS.join(','), e }
+    if (withCurve) { const top = topArea(e); d.s = curves(F.trace, s.emos).map((c, i) => i === top ? c : null) }
+  } else {   // demo senza muting.py
+    d = { v: 2, no: 0, n: ST.subject, pr: F.profile, emo: EMOS.join(','),
+      e: EMOS.map(k => { const j = SL.indexOf(NAME[k]); return [r2(F.cols[j].P), r2(F.f[j]), 0, -1, 0, 0] }) }
+  }
+  const b = b64url(unescape(encodeURIComponent(JSON.stringify(d))))
+  return CONFIG.webappUrl ? CONFIG.webappUrl + '#d=' + b : 'MUT1.' + b
+}
+function showResult() {
+  show('s-dash')
+  let url = reportUrl(), q = Finale.makeQR(url)
+  if (!q) q = Finale.makeQR(url = reportUrl(false))
+  console.log('[abstand] link del profilo:', url)
+  const m = modelAt(null)
+  m.profile = T.final.profile
+  const hi = Math.max(...m.plate)
+  if (Math.max(T.final.skin, hi) > .08) m.zoom = zoomLabel(m.plate.indexOf(hi))
+  R.model = m; R.p = 1; R.dirty = true
+  R.qr = q ? { q, dark: CONFIG.qrDark, size: CONFIG.qrSize, finder: CONFIG.qrFinder } : null
+  R.revealAt = now()
+}
+
+/* ================================================================
+   PROVA DELLA DASHBOARD (dati finti, niente sensori, video o muting.py)
+   cabina.html?demo  ->  resoconto in ciclo · tasti 1-4 profilo · Spazio ricomincia
+   ================================================================ */
+const DEMO = new URLSearchParams(location.search).has('demo')
+const DEMO_VALUES = {    // [volto, pelle] per colonna: euphoria, rage, despair, revulsion, panic
+  1: { face: [.06, .03, .05, .05, .04], skin: [.04, .07, .06, .03, .05] },
+  2: { face: [.05, .10, .12, .08, .18], skin: [.28, .57, .82, .41, .66] },
+  3: { face: [.30, .70, .78, .55, .88], skin: [.05, .12, .10, .07, .14] },
+  4: { face: [.30, .70, .78, .55, .88], skin: [.22, .48, .86, .34, .62] },
+}
+function fakeSession(profile) {
+  const val = DEMO_VALUES[profile], stim = 31, rest = 5            // come nella cabina: video, poi 5 s di pausa
+  const CALM = [3, 5, 8, 4, 7]                                     // secondi (finti) che ogni emozione mette a scendere
+  const cols = SL.map((name, k) => {
+    const vi = CONFIG.videos.indexOf(name), P = val.skin[k], V = val.face[k], t0 = vi * (stim + rest)
+    const len = stim + (vi < 4 ? rest : 4), pts = f => Array.from({ length: 200 }, (_, i) => { const x = i / 199 * len; return [t0 + x, Math.max(0, f(x))] })
+    const ramp = (x, a, b) => { const u = clamp01((x - a) / (b - a)); return u * u * (3 - 2 * u) }
+    const down = (x, tau) => x < stim ? 1 : Math.exp(-(x - stim) / tau)
+    const skin = x => (ramp(x, 4, 19) * (1 + .1 * Math.sin(x * .8 + k)) + .06) * down(x, CALM[k]) * ramp(x, -3, 3)
+    const face = x => (Math.exp(-Math.pow((x - 18) / 4, 2)) + .75 * ramp(x, 24, 29) + .03 * (1 + Math.sin(x * 4 + k))) * down(x, CALM[k] / 3)
+    return { P, V, t0, t1: t0 + len, ss: resample(pts(skin), t0, t0 + len, P, t0 + stim + 4), vs: resample(pts(face), t0, t0 + len, V, t0 + stim) }
+  })
+  const end = cols[4].t1, samples = [], uS = [], expr = []
+  for (let t = 0; t < end; t += .2) {         // segnale finto continuo: deriva lenta + risposte che scendono piano
+    const at = v => SL.indexOf(CONFIG.videos[v])
+    let g = 6 + 1.6 * (1 - Math.exp(-t / 60)) + .05 * Math.sin(t * .9) + .03 * Math.sin(t * 2.3), e = .1 + .04 * Math.sin(t * 1.9) * Math.sin(t * .6)
+    CONFIG.videos.forEach((_, v) => {
+      const x = t - v * (stim + rest) - 6, k = at(v)
+      if (x > 0) g += 3.2 * val.skin[k] * (1 - Math.exp(-x / 3)) * Math.exp(-x / (22 + 3 * k))
+      e += val.face[k] * (.8 * Math.exp(-Math.pow((x - 10) / 3, 2)) + .55 * Math.exp(-Math.pow((x - 20) / 2, 2)))
+    })
+    uS.push([t, g]); expr.push([t, clamp01(e)])
+  }
+  const sig = signal(uS, expr, SL.map(n => { const c = cols[SL.indexOf(n)]; return [c.t0, c.t1] }))
+  cols.forEach((c, k) => Object.assign(c, sig.cols[k]))
+  for (let t = 0; t < end; t += .2) {
+    const vi = Math.min(4, Math.floor(t / (stim + rest))), c = cols[SL.indexOf(CONFIG.videos[vi])], i = Math.min(NP_COL - 1, Math.round((t - c.t0) / (c.t1 - c.t0) * (NP_COL - 1)))
+    samples.push({ t, i: vi, f: val.face, skin: c.sc[i], g: 0, face: c.vc[i] })
+  }
+  const skin = second(val.skin)
+  return { samples, final: { f: val.face.slice(), skin, profile, duration: end, state: null, trace: [], cols, range: sig.range,
+    immunity: 1 - (val.face.reduce((a, b) => a + b, 0) / 5 * .5 + skin * .5) } }
+}
+function startDemo(profile) {
+  const d = fakeSession(profile)
+  ST.subject = 'DEMO'; T.samples = d.samples; T.final = d.final
+  go('replay')
+}
+
+/* ================================================================
+   CICLO PRINCIPALE
+   ================================================================ */
+let lastF = now(), typedAt = 0, typedKey = ''
+function typedFor() { const k = ST.step + ST.t0; if (typedKey !== k) { typedKey = k; typedAt = now() } return (now() - typedAt) / 1000 }
+function frame() {
+  const t = now(), dt = Math.min(.1, (t - lastF) / 1000); lastF = t
+  const fc = face(), el = (t - ST.t0) / 1000
+  flag('present', fc.present); flag('centered', fc.centered); flag('handsI', hands()); if (ST.step === 'face') flag('aligned', fc.aligned)
+  const intro = ['headphones', 'hands', 'face', 'advisory'].includes(ST.step)
+  if (intro && !ST.manual && held('present', false, CONFIG.idleAfterNoFace * 1000)) reset()
+  else switch (ST.step) {
+    case 'idle': if (held('present', true, 600)) go('headphones'); break
+    case 'headphones': if (ST.typed && typedFor() > CONFIG.holdHeadphones) go('hands'); break
+    case 'hands': tickHands(); break
+    case 'face': tickFace(fc); break
+    case 'advisory': if (ST.typed && typedFor() > CONFIG.holdAdvisory) go('test'); break
+    case 'test': tickTest(dt); break
+    case 'complete': if (ST.typed && typedFor() > CONFIG.holdComplete) go('replay'); break
+    case 'replay': tickReplay(); break
+    case 'result':
+      if (DEMO) { if (revealSeconds() > revealTimes().end + 8) startDemo(T.final.profile) }
+      else if (revealSeconds() > revealTimes().end + CONFIG.leaveSeconds && held('present', false, CONFIG.leaveSeconds * 1000)) reset()   // 8 s senza volto, dopo l'ultimo passaggio
+      break
+  }
+  if (ST.step === 'replay' || ST.step === 'result') drawDash()
+  status(); debug(fc)
+  requestAnimationFrame(frame)
+}
+let lastPrev = 0
+function camUI(fc) {
+  const fr = $('camframe'), d = $('fdot')
+  fr.classList.toggle('ok', !!fc.centered)
+  d.classList.toggle('on', !!fc.present)
+  d.style.left = (fc.x * 100) + '%'; d.style.top = (fc.y * 100) + '%'
+  $('camL').textContent = fc.present ? 'FACE · FOUND' : 'FACE · SEARCHING'
+  $('camR').textContent = fc.centered ? 'CENTERED' : fc.present ? 'ADJUST' : '—'
+  // anteprima della camera mandata da face_ws.py
+  const img = $('camImg')
+  if (online() && !simMode() && now() - lastPrev > 250) { lastPrev = now(); const n = new Image(); n.onload = () => { img.src = n.src; img.style.display = 'block' }; n.onerror = () => img.style.display = 'none'; n.src = CONFIG.server + '/preview.jpg?t=' + Date.now() }
+  if (simMode()) img.style.display = 'none'
+}
+function status() {
+  $('simhint').classList.toggle('show', simMode() && ST.step !== 'test')
+  $('idlehint').classList.toggle('show', simMode() && ST.step === 'idle')
+}
+function debug(fc) {
+  const d = $('dbg'); if (!d.classList.contains('show')) return
+  const s = NET.state || {}
+  d.textContent = 'step      ' + ST.step + '\nmuting.py ' + (online() ? 'online' + (s.sim ? ' (sim)' : '') + ' · ' + s.mode + (s.paused ? ' paused' : '') + ' · ' + (s.phase || '-') + ' ' + (s.idx ?? '') : 'offline (demo)') +
+    '\nhands     ' + hands() + (online() ? '  (contact ' + s.contact + ', adc ' + s.adc + ')' : '') +
+    '\nface      ' + (fc.present ? 'present' : '—') + (fc.centered ? ' centered' : fc.aligned ? ' aligned' : '') + ' x' + (+fc.x).toFixed(2) + ' y' + (+fc.y).toFixed(2) +
+    (online() ? '\n          scores ' + (s.face_ok ? 'ok' : 'no') + ' · pos ' + (s.face_pos_known ? 'ok' : 'no') : '') +
+    '\ntrace     ' + NET.trace.length + '\npaused    ' + (T.paused || '—')
+}
+
+/* ---------- comandi ---------- */
+function reset() {
+  ST.manual = false; T.paused = null
+  for (const el of [msg.ttl, msg.txt]) stopTyping(el)
+  go('idle')
+  cmd('reset')
+}
+function skip() {
+  const order = ['idle', 'headphones', 'hands', 'face', 'advisory', 'test']
+  if (ST.step === 'test') { if (T.paused) return; if (T.srv) cmd('next'); else if (T.phase === 'video') endVideoLocal(); else T.phaseAt = -99; return }
+  if (ST.step === 'complete') return go('replay')
+  if (ST.step === 'replay') { R.t0 = now() - (CONFIG.emptyHold + CONFIG.replaySeconds) * 1000; return }
+  if (ST.step === 'result') {                    // Spazio: passaggio successivo
+    const at = revealTimes(), next = [at.move, at.final].find(x => x > revealSeconds() + .1)
+    if (next != null) R.revealAt = now() - next * 1000
+    return
+  }
+  const i = order.indexOf(ST.step)
+  if (i >= 0 && i < order.length - 1) go(order[i + 1])
+}
+function togglePause() {
+  if (ST.step === 'idle' || ST.step === 'result') return
+  ST.manual = !ST.manual
+  if (ST.step !== 'test') toast(ST.manual ? 'Paused (operator)' : 'Resumed')
+}
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase()
+  if (DEMO) { if (['1', '2', '3', '4'].includes(k)) startDemo(+k); else if (k === ' ') { e.preventDefault(); if (ST.step === 'result' && revealSeconds() < revealTimes().final) skip(); else startDemo(T.final.profile) } else if (k === 'm') document.body.classList.toggle('cursor'); return }
+  if (k === 'h') { SIM.hands = !SIM.hands; toast(simMode() ? 'mani (simulate): ' + (SIM.hands ? 'sui sensori' : 'staccate') : 'H/F funzionano solo in simulazione') }
+  else if (k === 'f') { SIM.face = (SIM.face + 1) % 3; toast(simMode() ? 'volto (simulato): ' + ['assente', 'presente, non centrato', 'centrato'][SIM.face] : 'H/F funzionano solo in simulazione') }
+  else if (k === ' ') { e.preventDefault(); skip() }
+  else if (k === 'p') togglePause()
+  else if (k === 'r') reset()
+  else if (k === 'd') $('dbg').classList.toggle('show')
+  else if (k === 'm') document.body.classList.toggle('cursor')
+})
+let curT = 0
+addEventListener('mousemove', () => { document.body.classList.add('cursor'); clearTimeout(curT); curT = setTimeout(() => document.body.classList.remove('cursor'), 2500) })
+let toastT = 0
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2200) }
+
+/* ---------- avvio ---------- */
+addEventListener('resize', layout)
+sand = AbstandSand.mount($('sand'), { tone: 'dark', smoothing: 0.35 })
+sand.pause()
+// il canvas non aspetta i font: quando Marund e' caricato si ridisegna
+Promise.all([300, 500, 700].map(w => document.fonts.load(w + " 40px 'Abstand Marund'"))).then(() => { R.dirty = true })
+$('logoImg').src = window.ABSTAND_SVG.logo
+layout()
+initBrowserCamera()
+if (DEMO) prepareThumbs(() => startDemo(4))
+else { poll(); go('idle'); prepareThumbs() }
+requestAnimationFrame(frame)
+</script>
+</body>
+</html>

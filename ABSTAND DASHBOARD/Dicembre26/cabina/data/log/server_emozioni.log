@@ -1,0 +1,44 @@
+15:49:21 [INFO] Loading official pretrained model: HSEmotionRecognizer('enet_b0_8_va_mtl')...
+15:49:21 [INFO] Loading MediaPipe FaceLandmarker from /Users/violanaldi/UNI/3_anno Polimi_2026-2027/Sintesi/ABSTAND DASHBOARD/Prova_22nov/cowen/face_landmarker.task...
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7603cb69a0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7603cb7780, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x76064a9fe0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+15:49:21 [INFO] Models loaded successfully. Warming up inference engine...
+15:49:21 [INFO] Warmup complete. Pipeline ready for ultra-low latency hybrid inference.
+15:49:21 [INFO] server listening on 127.0.0.1:8765
+15:49:21 [INFO] Hybrid Emotion Server listening on ws://127.0.0.1:8765
+15:49:21 [INFO] Ready for TouchDesigner binary JPEG frames. Press Ctrl+C to terminate.
+15:49:21 [INFO] connection open
+15:49:21 [INFO] Client connected from ('127.0.0.1', 56128). Starting fresh baseline calibration.
+15:49:28 [INFO] Baseline calibration completed on 45 frames. Arousal baseline: -0.0424, Z baseline: 60.53 cm
+15:49:28 [INFO] Processed 100 frames (~14.4 FPS, latest 11.91 ms)
+15:49:35 [INFO] Processed 200 frames (~14.3 FPS, latest 10.58 ms)
+15:49:43 [INFO] Processed 300 frames (~14.3 FPS, latest 11.95 ms)
+15:49:50 [INFO] Processed 400 frames (~14.3 FPS, latest 3.85 ms)
+15:49:57 [INFO] Processed 500 frames (~14.3 FPS, latest 3.77 ms)
+15:50:04 [INFO] Processed 600 frames (~14.3 FPS, latest 9.55 ms)
+15:50:11 [INFO] Processed 700 frames (~14.3 FPS, latest 7.08 ms)
+15:50:17 [INFO] Processed 800 frames (~14.3 FPS, latest 10.51 ms)
+15:50:24 [INFO] Processed 900 frames (~14.3 FPS, latest 10.24 ms)
+15:50:31 [INFO] Processed 1000 frames (~14.3 FPS, latest 9.25 ms)
+15:50:38 [INFO] Processed 1100 frames (~14.3 FPS, latest 12.49 ms)
+15:50:45 [INFO] Processed 1200 frames (~14.3 FPS, latest 9.99 ms)
+15:50:52 [INFO] Processed 1300 frames (~14.3 FPS, latest 4.13 ms)
+15:51:00 [INFO] Processed 1400 frames (~14.3 FPS, latest 19.83 ms)
+15:51:07 [INFO] Processed 1500 frames (~14.3 FPS, latest 11.27 ms)
+15:51:14 [INFO] Processed 1600 frames (~14.3 FPS, latest 10.04 ms)
+15:51:21 [INFO] Processed 1700 frames (~14.3 FPS, latest 4.33 ms)
+15:51:28 [INFO] Processed 1800 frames (~14.3 FPS, latest 12.63 ms)
+15:51:35 [INFO] Processed 1900 frames (~14.3 FPS, latest 9.84 ms)
+15:51:42 [INFO] Processed 2000 frames (~14.3 FPS, latest 9.45 ms)
+15:51:49 [INFO] Processed 2100 frames (~14.3 FPS, latest 10.82 ms)
